@@ -90,7 +90,7 @@ export function stageShot(name, state) {
   if (name === 'drift') {
     // Stop the moment the player is mid-drift with the meter charging, so the
     // frame shows the twist: smoke, the DRIFT shout and a filling boost meter.
-    playUntil(state, 12, 90, (s) => s.player.drifting && s.player.speed > 260 && s.player.boost > 25);
+    playUntil(state, 12, 90, (s) => s.player.drifting && s.player.speed > 260 && s.player.boost > 25 && s.cars.every((c) => Math.abs(nearest(s.track, c.x, c.y).offset) < s.track.width / 2));
     return { screen: SCREEN_PLAY };
   }
   if (name === 'pack') {

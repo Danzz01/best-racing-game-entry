@@ -47,6 +47,26 @@ export function createRenderer(canvas) {
   }
   return { draw };
 
+  function drawSpeedLines(state) {
+    const player = state.player;
+    if (player.speed <= 330 && player.boostTime <= 0) return;
+    const dx = -Math.cos(player.angle);
+    const dy = -Math.sin(player.angle);
+    const len = 26 + player.speed * 0.05;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const x = 60 + i * 110;
+      const y = i % 2 === 0 ? 90 : 710;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dx * len, y + dy * len);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function draw(state, screen, bestLapMs) {
     buildDeco(state.track);
     const player = state.player;
@@ -58,6 +78,7 @@ export function createRenderer(canvas) {
     drawParticles(state, cam);
     for (const car of state.cars) drawCar(state, car, cam);
     ctx.restore();
+    drawSpeedLines(state);
     drawHud(state, screen);
     if (screen === SCREEN_TITLE) drawTitle(state, bestLapMs);
     else if (screen === SCREEN_FINISH) drawFinish(state);
@@ -188,11 +209,11 @@ export function createRenderer(canvas) {
     for (const p of state.particles) {
       const s = toScreen(cam, p.x, p.y);
       const a = Math.max(0, p.life / p.max);
-      if (p.kind === 'smoke') ctx.fillStyle = `rgba(230,230,230,${0.55 * a})`;
+      if (p.kind === 'smoke') ctx.fillStyle = `rgba(230,230,230,${0.75 * a})`;
       else if (p.kind === 'dust') ctx.fillStyle = `rgba(190,160,110,${0.6 * a})`;
       else ctx.fillStyle = `rgba(255,${140 + Math.floor(80 * a)},40,${0.9 * a})`;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, p.size * (1.6 - a * 0.6), 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, p.kind === 'smoke' ? p.size * (1.6 + (1 - a) * 0.8) : p.size * (1.6 - a * 0.6), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -252,7 +273,9 @@ export function createRenderer(canvas) {
 
   function drawHud(state, screen) {
     const player = state.player;
-    const pos = positionsOf(state);
+    const pos = screen === SCREEN_FINISH
+      ? (state.finishOrder.indexOf(player) + 1 || positionsOf(state))
+      : positionsOf(state);
     // Top-left: lap + position.
     panel(14, 12, 210, 64);
     ctx.fillStyle = '#ffffff';
@@ -288,7 +311,7 @@ export function createRenderer(canvas) {
     ctx.fillText('BOOST', bx, by - 8);
     ctx.fillStyle = '#f5d90a';
     ctx.textAlign = 'right';
-    ctx.fillText(player.boostTime > 0 ? 'FIRING!' : player.boost >= 100 ? 'FULL — SPACE!' : 'drift to charge', bx + bw, by - 8);
+    ctx.fillText(player.boostTime > 0 ? 'FIRING!' : player.boost >= 100 ? 'FULL — SPACE!' : player.drifting ? 'CHARGING ' + Math.round(player.boost) + '%' : 'drift to charge', bx + bw, by - 8);
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, 14, 7);
@@ -382,10 +405,10 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f5d90a';
     ctx.font = 'bold 150px sans-serif';
-    ctx.fillText(n > 0 && n <= 3 ? String(n) : '', VIEW.width / 2, VIEW.height / 2 + 50);
+    ctx.fillText(n > 0 && n <= 3 ? String(n) : '', VIEW.width / 2, 280);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('Get ready…', VIEW.width / 2, VIEW.height / 2 + 110);
+    ctx.fillText('Get ready…', VIEW.width / 2, 330);
   }
 
   function drawBanner(message) {

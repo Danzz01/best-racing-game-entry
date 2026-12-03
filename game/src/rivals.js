@@ -2,7 +2,7 @@
 // corners, drift the hairpins to charge boost, and fire it on the straights.
 // One job: turn a rival's race position into the same drive inputs a player gives.
 
-import { sampleAt, curvatureAhead } from './track.js';
+import { sampleAt, curvatureAhead, nearest } from './track.js';
 import { CAR, RUBBER_BAND } from './config.js';
 
 /** Aim point on the centreline, `look` ahead, shifted by the rival's lateral offset. */
@@ -27,18 +27,20 @@ export function driveRival(track, car, rival, playerDistance) {
 
   // Brake early: the sharper the corner ahead, the slower the corner speed.
   const curve = Math.abs(curvatureAhead(track, car.raceDistance, 170));
+  const onTrack = Math.abs(nearest(track, car.x, car.y).offset) < track.width / 2;
   let cornerSpeed = CAR.maxSpeed - curve * 2600;
   if (cornerSpeed < 170) cornerSpeed = 170;
   // Rubber-band: a rival behind the player runs a touch faster, one ahead slower,
   // so the field stays close for a whole race.
   const gap = playerDistance - car.raceDistance;
   const band = 1 + Math.max(-RUBBER_BAND, Math.min(RUBBER_BAND, gap * 0.00012));
-  const target = Math.min(rival.maxSpeed, cornerSpeed) * rival.skill * band;
+  let target = Math.min(rival.maxSpeed, cornerSpeed) * rival.skill * band;
+  if (!onTrack && target > 200) target = 200;
 
   const throttle = speed < target ? 1 : 0;
   const brake = speed > target + 40 ? 0.9 : 0;
   // Drift the tight corners to charge boost, fire it on the straights.
-  const drift = curve > 0.004 && speed > 300 && Math.abs(steer) > 0.5;
+  const drift = onTrack && curve > 0.004 && speed > 300 && Math.abs(steer) > 0.5;
   const boost = car.boost > 65 && curve < 0.0012 && speed > 300;
   return { throttle, brake, steer, drift, boost };
 }
